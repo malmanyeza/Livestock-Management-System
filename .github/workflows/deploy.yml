@@ -27,6 +27,8 @@ jobs:
           cache-dependency-path: dashboard/package-lock.json
 
       - name: Install and Build 🔧
+        env:
+          VITE_BASE_PATH: /Livestock-Management-System/
         run: |
           cd dashboard
           npm ci
