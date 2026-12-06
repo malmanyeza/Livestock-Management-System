@@ -5,6 +5,7 @@ import {
   DollarSign, FileText, Smartphone, Radio, Award, AlertCircle
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
+import { StripeCheckoutModal } from '../components/StripeCheckoutModal'
 
 export interface TierInfo {
   id: 'bronze' | 'gold' | 'platinum' | 'enterprise'
@@ -257,7 +258,7 @@ const MATRIX_ROWS: MatrixRow[] = [
 ]
 
 export default function Subscription() {
-  const { profile } = useAuth()
+  const { profile, refreshProfile } = useAuth()
   const [selectedTierId, setSelectedTierId] = useState<'bronze' | 'gold' | 'platinum' | 'enterprise'>('bronze')
   const [isAnnual, setIsAnnual] = useState(false)
   const [simulatedHerdSize, setSimulatedHerdSize] = useState<number>(20)
@@ -265,6 +266,20 @@ export default function Subscription() {
   const [selectedFeature, setSelectedFeature] = useState<MatrixRow | null>(null)
   const [confirmModalOpen, setConfirmModalOpen] = useState(false)
   const [enterpriseModalOpen, setEnterpriseModalOpen] = useState(false)
+  const [paymentBanner, setPaymentBanner] = useState<'success' | 'cancelled' | null>(null)
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const status = params.get('payment')
+    if (status === 'success') {
+      setPaymentBanner('success')
+      refreshProfile()
+      window.history.replaceState({}, '', window.location.pathname)
+    } else if (status === 'cancelled') {
+      setPaymentBanner('cancelled')
+      window.history.replaceState({}, '', window.location.pathname)
+    }
+  }, [])
 
   const selectedTier = useMemo(() => {
     return TIERS.find((t) => t.id === selectedTierId) || TIERS[0]
@@ -324,6 +339,18 @@ export default function Subscription() {
 
   return (
     <div className="flex-1 bg-neutral-50 overflow-y-auto p-4 md:p-8 space-y-8">
+      {paymentBanner === 'success' && (
+        <div className="flex items-center justify-between bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-xl text-sm font-medium">
+          <span>Payment confirmed! Your Zvipfuwo subscription is now active across web and mobile.</span>
+          <button onClick={() => setPaymentBanner(null)} className="text-emerald-600 hover:text-emerald-900 font-bold ml-4">✕</button>
+        </div>
+      )}
+      {paymentBanner === 'cancelled' && (
+        <div className="flex items-center justify-between bg-amber-50 border border-amber-200 text-amber-800 px-4 py-3 rounded-xl text-sm font-medium">
+          <span>Checkout was cancelled. You can choose a plan anytime below.</span>
+          <button onClick={() => setPaymentBanner(null)} className="text-amber-600 hover:text-amber-900 font-bold ml-4">✕</button>
+        </div>
+      )}
       {/* Top Header & Actions */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-neutral-200 pb-6">
         <div>
@@ -960,57 +987,16 @@ export default function Subscription() {
         </div>
       )}
 
-      {/* Confirmation Modal */}
-      {confirmModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl max-w-md w-full p-6 shadow-xl space-y-5 text-center">
-            <div className="w-14 h-14 rounded-full mx-auto flex items-center justify-center" style={{ backgroundColor: selectedTier.accentBg.replace('bg-', '') }}>
-              <Sparkles size={28} style={{ color: selectedTier.dotColor }} />
-            </div>
-
-            <div>
-              <h3 className="text-xl font-bold text-neutral-900">
-                Switch to {selectedTier.shortName} Plan
-              </h3>
-              <p className="text-xs text-neutral-500 mt-1">{selectedTier.tagline}</p>
-            </div>
-
-            <div className="bg-neutral-50 rounded-lg p-4 border border-neutral-200 grid grid-cols-3 gap-2 text-center text-xs">
-              <div>
-                <span className="text-neutral-500 block">Billing</span>
-                <span className="font-bold text-neutral-900 text-sm mt-0.5 block">{formatPrice(selectedTier)}</span>
-              </div>
-              <div>
-                <span className="text-neutral-500 block">Capacity</span>
-                <span className="font-bold text-neutral-900 text-sm mt-0.5 block">{selectedTier.animalLimit}</span>
-              </div>
-              <div>
-                <span className="text-neutral-500 block">Users</span>
-                <span className="font-bold text-neutral-900 text-sm mt-0.5 block">{selectedTier.userLimit.split(' ')[0]}</span>
-              </div>
-            </div>
-
-            <div className="space-y-2 pt-2">
-              <button
-                onClick={() => {
-                  setConfirmModalOpen(false)
-                  alert(`Plan changed to ${selectedTier.fullName}! All corresponding modules have been unlocked.`)
-                }}
-                className="w-full py-2.5 rounded-lg text-sm font-bold text-white shadow-sm transition"
-                style={{ backgroundColor: selectedTier.dotColor }}
-              >
-                Confirm {selectedTier.shortName} Plan
-              </button>
-              <button
-                onClick={() => setConfirmModalOpen(false)}
-                className="w-full py-2 text-xs font-semibold text-neutral-500 hover:text-neutral-800"
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Stripe Checkout Modal */}
+      <StripeCheckoutModal
+        open={confirmModalOpen}
+        tier={selectedTier}
+        isAnnual={isAnnual}
+        onClose={() => setConfirmModalOpen(false)}
+        onSuccess={() => {
+          refreshProfile()
+        }}
+      />
 
       {/* Enterprise Contact Modal */}
       {enterpriseModalOpen && (

@@ -46,6 +46,7 @@ import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import Colors from '@/constants/Colors';
 import { useFarmData } from '@/context/FarmDataContext';
+import { StripeCheckoutModal } from '@/components/modals/StripeCheckoutModal';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -1119,60 +1120,19 @@ export default function SubscriptionScreen() {
         </View>
       </Modal>
 
-      {/* Upgrade / Confirmation Modal */}
-      <Modal
+      {/* Stripe Web Checkout Modal */}
+      <StripeCheckoutModal
         visible={upgradeModalVisible}
-        transparent={true}
-        animationType="slide"
-        onRequestClose={() => setUpgradeModalVisible(false)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={styles.upgradeModalCard}>
-            <View style={[styles.upgradeBadgeIcon, { backgroundColor: selectedTier.accentBg }]}>
-              <Sparkles size={28} color={selectedTier.dotColor} />
-            </View>
-
-            <Text variant="h5" weight="bold" color="neutral.900" style={{ textAlign: 'center', marginTop: 12 }}>
-              Choose {selectedTier.shortName} Plan
-            </Text>
-            <Text variant="body" color="neutral.600" style={{ textAlign: 'center', marginTop: 4 }}>
-              {selectedTier.tagline}
-            </Text>
-
-            <View style={styles.planSummaryBox}>
-              <View style={styles.summaryItem}>
-                <Text variant="caption" color="neutral.500">Price</Text>
-                <Text variant="h6" weight="bold" color="neutral.900">{formatPrice(selectedTier)}</Text>
-              </View>
-              <View style={styles.summaryItem}>
-                <Text variant="caption" color="neutral.500">Capacity</Text>
-                <Text variant="h6" weight="bold" color="neutral.900">{selectedTier.animalLimitLabel}</Text>
-              </View>
-              <View style={styles.summaryItem}>
-                <Text variant="caption" color="neutral.500">Users</Text>
-                <Text variant="h6" weight="bold" color="neutral.900">{selectedTier.userLimit.split(' ')[0]}</Text>
-              </View>
-            </View>
-
-            <View style={styles.upgradeActions}>
-              <Button
-                variant="primary"
-                onPress={handleConfirmPlan}
-                style={{ backgroundColor: selectedTier.dotColor }}
-              >
-                <Text variant="button" style={{ color: '#FFFFFF' }}>Confirm {selectedTier.shortName} Plan</Text>
-              </Button>
-              <Button
-                variant="ghost"
-                onPress={() => setUpgradeModalVisible(false)}
-                style={{ marginTop: 8 }}
-              >
-                <Text variant="button" color="neutral.600">Cancel</Text>
-              </Button>
-            </View>
-          </View>
-        </View>
-      </Modal>
+        tier={selectedTier}
+        isAnnual={isAnnual}
+        onClose={() => setUpgradeModalVisible(false)}
+        onSuccess={() => {
+          Alert.alert(
+            'Subscription Active 🎉',
+            `Your ${selectedTier.fullName} is now active!`
+          );
+        }}
+      />
 
       {/* Enterprise Contact Modal */}
       <Modal
