@@ -259,6 +259,7 @@ const MATRIX_ROWS: MatrixRow[] = [
 
 export default function Subscription() {
   const { profile, refreshProfile } = useAuth()
+  const activePlanId = (profile?.subscription_tier || 'bronze').toLowerCase()
   const [selectedTierId, setSelectedTierId] = useState<'bronze' | 'gold' | 'platinum' | 'enterprise'>('bronze')
   const [isAnnual, setIsAnnual] = useState(false)
   const [simulatedHerdSize, setSimulatedHerdSize] = useState<number>(20)
@@ -550,6 +551,7 @@ export default function Subscription() {
           {TIERS.map((tier) => {
             const isSelected = selectedTierId === tier.id
             const isRecommended = recommendedTier.id === tier.id
+            const isCurrentPlan = activePlanId === tier.id
             return (
               <div
                 key={tier.id}
@@ -560,11 +562,15 @@ export default function Subscription() {
                     : 'border-neutral-200 hover:border-neutral-300 hover:shadow-sm'
                 }`}
               >
-                {isRecommended && (
+                {isCurrentPlan ? (
+                  <div className="absolute -top-3 right-4 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-600 text-white tracking-wide uppercase shadow-sm">
+                    Current Plan
+                  </div>
+                ) : isRecommended ? (
                   <div className="absolute -top-3 right-4 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-600 text-white tracking-wide uppercase shadow-sm">
                     Recommended
                   </div>
-                )}
+                ) : null}
 
                 <div>
                   <div className="flex items-center gap-2 mb-2">
@@ -589,8 +595,10 @@ export default function Subscription() {
 
                 <div className="mt-5 pt-3 border-t border-neutral-100">
                   <button
+                    disabled={isCurrentPlan}
                     onClick={(e) => {
                       e.stopPropagation()
+                      if (isCurrentPlan) return
                       handleSelectTier(tier)
                       if (tier.id === 'enterprise') {
                         setEnterpriseModalOpen(true)
@@ -599,13 +607,23 @@ export default function Subscription() {
                       }
                     }}
                     className={`w-full py-2 px-3 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 ${
-                      isSelected
-                        ? 'bg-neutral-900 text-white hover:bg-neutral-800'
-                        : 'bg-neutral-100 text-neutral-800 hover:bg-neutral-200'
+                      isCurrentPlan
+                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 cursor-default'
+                        : isSelected
+                          ? 'bg-neutral-900 text-white hover:bg-neutral-800'
+                          : 'bg-neutral-100 text-neutral-800 hover:bg-neutral-200'
                     }`}
                   >
-                    <span>{tier.id === 'enterprise' ? 'Request Quote' : isSelected ? 'Current Plan' : 'Select Plan'}</span>
-                    <ArrowRight size={14} />
+                    <span>
+                      {isCurrentPlan
+                        ? 'Current Plan'
+                        : tier.id === 'enterprise'
+                          ? 'Request Quote'
+                          : tier.monthlyPrice > 0
+                            ? 'Subscribe / Upgrade'
+                            : 'Switch to Free'}
+                    </span>
+                    {!isCurrentPlan && <ArrowRight size={14} />}
                   </button>
                 </div>
               </div>

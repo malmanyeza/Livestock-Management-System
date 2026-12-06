@@ -17,6 +17,10 @@ export interface Profile {
   province?: string
   farmer_id?: string
   current_production_year?: number
+  subscription_tier?: string
+  subscription_status?: string
+  subscription_billing_cycle?: string
+  subscription_expires_at?: string
 }
 
 interface AuthContextType {

@@ -720,8 +720,20 @@ export default function SubscriptionScreen() {
             </View>
 
             <TouchableOpacity
-              style={[styles.selectPlanCta, { backgroundColor: selectedTier.dotColor }]}
+              disabled={((profile as any)?.subscription_tier || 'bronze').toLowerCase() === selectedTier.id}
+              style={[
+                styles.selectPlanCta,
+                {
+                  backgroundColor:
+                    ((profile as any)?.subscription_tier || 'bronze').toLowerCase() === selectedTier.id
+                      ? Colors.success[600]
+                      : selectedTier.dotColor,
+                },
+              ]}
               onPress={() => {
+                if (((profile as any)?.subscription_tier || 'bronze').toLowerCase() === selectedTier.id) {
+                  return;
+                }
                 if (selectedTier.id === 'enterprise') {
                   setContactModalVisible(true);
                 } else {
@@ -730,7 +742,11 @@ export default function SubscriptionScreen() {
               }}
             >
               <Text variant="caption" weight="bold" style={{ color: '#FFF' }}>
-                {selectedTier.id === 'bronze' ? 'Active' : selectedTier.id === 'enterprise' ? 'Inquire' : 'Select'}
+                {((profile as any)?.subscription_tier || 'bronze').toLowerCase() === selectedTier.id
+                  ? 'Current Plan'
+                  : selectedTier.id === 'enterprise'
+                    ? 'Inquire'
+                    : 'Upgrade'}
               </Text>
             </TouchableOpacity>
           </View>
