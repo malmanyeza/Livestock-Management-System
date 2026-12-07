@@ -2185,7 +2185,7 @@ function AddTransactionModal({ animals, onClose, onSave }: { animals: any[]; onC
 
 // ─── Main Component ───────────────────────────────────────────────────────────
 export default function Register() {
-  const { session, targetUserId, profile, selectedProductionYear } = useAuth()
+  const { session, targetUserId, profile, selectedProductionYear, maxAnimalsAllowed, refreshHerdCount } = useAuth()
   const [searchParams] = useSearchParams()
   const tabParam = searchParams.get('tab') as Tab
   const [activeTab, setActiveTab]   = useState<Tab>(tabParam || 'herd')
@@ -2416,17 +2416,25 @@ export default function Register() {
 
   const addAnimal = async (d: any) => {
     if (!session || !targetUserId) return
+    if (profile?.role !== 'admin' && Number.isFinite(maxAnimalsAllowed) && animals.length >= maxAnimalsAllowed) {
+      throw new Error(`Herd limit reached (${maxAnimalsAllowed} animals max on your current plan). Please upgrade your subscription to add more animals.`)
+    }
     const { data, error } = await supabase.from('animals').insert({ ...d, user_id: targetUserId, production_year: selectedProductionYear }).select().single()
     if (error) throw error
     setAnimals(prev => [...prev, data])
+    refreshHerdCount()
     setShowAddAnimal(false)
   }
 
   const addCalf = async (d: any) => {
     if (!session || !targetUserId) return
+    if (profile?.role !== 'admin' && Number.isFinite(maxAnimalsAllowed) && animals.length >= maxAnimalsAllowed) {
+      throw new Error(`Herd limit reached (${maxAnimalsAllowed} animals max on your current plan). Please upgrade your subscription to add more animals.`)
+    }
     const { data, error } = await supabase.from('animals').insert({ ...d, user_id: targetUserId, production_year: selectedProductionYear }).select().single()
     if (error) throw error
     setAnimals(prev => [...prev, data])
+    refreshHerdCount()
     setShowAddCalf(false)
   }
 

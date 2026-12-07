@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
+import { PLAN_LIMITS, PlanTierId, getEffectivePlanTier } from '../utils/subscriptionLimits'
 
 export interface Profile {
   id: string
@@ -37,6 +38,11 @@ interface AuthContextType {
   selectedProductionYear: number
   setSelectedProductionYear: (year: number) => void
   refreshProfile: () => Promise<void>
+  herdCount: number
+  effectivePlanTier: PlanTierId
+  maxAnimalsAllowed: number
+  isOverPlanLimit: boolean
+  refreshHerdCount: () => Promise<void>
 }
 
 const AuthContext = createContext<AuthContextType>({
@@ -52,7 +58,12 @@ const AuthContext = createContext<AuthContextType>({
   setFarmerModalOpen: () => {},
   selectedProductionYear: 2026,
   setSelectedProductionYear: () => {},
-  refreshProfile: async () => {}
+  refreshProfile: async () => {},
+  herdCount: 0,
+  effectivePlanTier: 'bronze',
+  maxAnimalsAllowed: 10,
+  isOverPlanLimit: false,
+  refreshHerdCount: async () => {}
 })
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -63,6 +74,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [farmerModalOpen, setFarmerModalOpen] = useState(false)
   const [loading, setLoading] = useState(true)
   const [selectedProductionYear, setSelectedProductionYear] = useState<number>(2026)
+  const [herdCount, setHerdCount] = useState<number>(0)
+  const [ownerSubscriptionProfile, setOwnerSubscriptionProfile] = useState<Profile | null>(null)
 
   const setSelectedFarmer = (farmer: Profile | null) => {
     setSelectedFarmerState(farmer)
@@ -149,6 +162,44 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const targetUserId = profile?.role === 'admin' ? (selectedFarmer?.id || session?.user.id) : (profile?.role === 'worker' ? profile?.farmer_id : session?.user.id)
 
+  const refreshHerdCount = async () => {
+    if (!targetUserId || profile?.role === 'admin') {
+      setHerdCount(0)
+      return
+    }
+    try {
+      const { count } = await supabase
+        .from('animals')
+        .select('id', { count: 'exact', head: true })
+        .eq('user_id', targetUserId)
+      setHerdCount(count || 0)
+
+      if (profile?.role === 'worker' && profile.farmer_id) {
+        const { data: ownerProf } = await supabase
+          .from('profiles')
+          .select('id, email, role, subscription_tier, subscription_status, subscription_billing_cycle, subscription_expires_at')
+          .eq('id', profile.farmer_id)
+          .maybeSingle()
+        setOwnerSubscriptionProfile(ownerProf as Profile | null)
+      } else {
+        setOwnerSubscriptionProfile(null)
+      }
+    } catch (e) {
+      console.error('Error checking herd count:', e)
+    }
+  }
+
+  useEffect(() => {
+    refreshHerdCount()
+  }, [targetUserId, profile?.role, profile?.subscription_tier])
+
+  const subscriptionSourceProfile = profile?.role === 'worker' ? ownerSubscriptionProfile : profile
+  const effectivePlanTier: PlanTierId =
+    profile?.role === 'admin' ? 'enterprise' : getEffectivePlanTier(subscriptionSourceProfile)
+  const maxAnimalsAllowed = PLAN_LIMITS[effectivePlanTier].maxAnimals
+  const isOverPlanLimit =
+    profile?.role !== 'admin' && Number.isFinite(maxAnimalsAllowed) && herdCount > maxAnimalsAllowed
+
   return (
     <AuthContext.Provider value={{
       session,
@@ -163,7 +214,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setFarmerModalOpen,
       selectedProductionYear,
       setSelectedProductionYear,
-      refreshProfile
+      refreshProfile,
+      herdCount,
+      effectivePlanTier,
+      maxAnimalsAllowed,
+      isOverPlanLimit,
+      refreshHerdCount
     }}>
       {children}
     </AuthContext.Provider>

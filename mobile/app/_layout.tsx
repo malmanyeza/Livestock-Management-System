@@ -8,6 +8,8 @@ import { FarmDataProvider, useFarmData } from '@/context/FarmDataContext';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChevronLeft } from 'lucide-react-native';
 import { Text } from '@/components/typography/Text';
+import { SubscriptionPaywall } from '@/components/SubscriptionPaywall';
+import { PLAN_LIMITS, getEffectivePlanTier } from '@/utils/subscriptionLimits';
 
 // Inject CSS to fix browser autofill yellow background on web
 if (Platform.OS === 'web' && typeof document !== 'undefined') {
@@ -31,8 +33,24 @@ SplashScreen.preventAutoHideAsync().catch(() => {
 });
 
 function RootNavigation() {
-  const { user, loadingAuth } = useFarmData();
+  const { user, loadingAuth, profile, animals } = useFarmData();
   const segments = useSegments();
+
+  const segPath = segments.join('/');
+  const effectivePlanTier = getEffectivePlanTier(profile);
+  const maxAnimalsAllowed = PLAN_LIMITS[effectivePlanTier].maxAnimals;
+  const isAllowedWhileLocked =
+    segments[0] === '(auth)' ||
+    segPath === 'screens/subscription' ||
+    segPath === '(tabs)/profile';
+  const showSubscriptionPaywall =
+    !loadingAuth &&
+    Boolean(user) &&
+    Boolean(profile) &&
+    profile?.role !== 'admin' &&
+    Number.isFinite(maxAnimalsAllowed) &&
+    animals.length > maxAnimalsAllowed &&
+    !isAllowedWhileLocked;
 
   // Failsafe timeout to prevent splash screen from ever staying frozen indefinitely
   useEffect(() => {
@@ -63,30 +81,39 @@ function RootNavigation() {
   }, [user, loadingAuth, segments]);
 
   return (
-    <Stack
-      screenOptions={{
-        header: (props) => <CustomHeader {...props} />,
-        headerTitleStyle: {
-          fontFamily: 'System',
-          fontSize: 18,
-          fontWeight: '600',
-        },
-        headerShadowVisible: false,
-        headerTintColor: Colors.neutral[900],
-        headerBackTitle: 'Back',
-        headerStyle: {
-          backgroundColor: Colors.white,
-        },
-        contentStyle: {
-          backgroundColor: Colors.neutral[50],
-        },
-      }}
-    >
-      <Stack.Screen name="index" options={{ headerShown: false }} />
-      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-      <Stack.Screen name="(auth)" options={{ headerShown: false }} />
-      <Stack.Screen name="+not-found" options={{ presentation: 'modal' }} />
-    </Stack>
+    <View style={{ flex: 1 }}>
+      <Stack
+        screenOptions={{
+          header: (props) => <CustomHeader {...props} />,
+          headerTitleStyle: {
+            fontFamily: 'System',
+            fontSize: 18,
+            fontWeight: '600',
+          },
+          headerShadowVisible: false,
+          headerTintColor: Colors.neutral[900],
+          headerBackTitle: 'Back',
+          headerStyle: {
+            backgroundColor: Colors.white,
+          },
+          contentStyle: {
+            backgroundColor: Colors.neutral[50],
+          },
+        }}
+      >
+        <Stack.Screen name="index" options={{ headerShown: false }} />
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="(auth)" options={{ headerShown: false }} />
+        <Stack.Screen name="+not-found" options={{ presentation: 'modal' }} />
+      </Stack>
+      {showSubscriptionPaywall && (
+        <SubscriptionPaywall
+          herdCount={animals.length}
+          effectivePlanTier={effectivePlanTier}
+          isWorker={profile?.role === 'worker'}
+        />
+      )}
+    </View>
   );
 }
 

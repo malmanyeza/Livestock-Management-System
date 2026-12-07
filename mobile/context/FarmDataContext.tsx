@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useRef, ReactNod
 import { supabase } from '../utils/supabase';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { RecurrenceRule } from '../utils/recurrence';
+import { PLAN_LIMITS, getEffectivePlanTier } from '../utils/subscriptionLimits';
 
 export type { RecurrenceRule };
 
@@ -914,6 +915,10 @@ export interface Profile {
   province?: string;
   phone_number?: string;
   farmer_id?: string;
+  subscription_tier?: string;
+  subscription_status?: string;
+  subscription_billing_cycle?: string;
+  subscription_expires_at?: string;
 }
 
 // --- PROVIDER COMPONENT ---
@@ -1455,6 +1460,15 @@ export const FarmDataProvider: React.FC<{ children: ReactNode }> = ({ children }
   // --- ADD ACTIONS ---
 
   const addAnimal = async (animal: Omit<Animal, 'id'>) => {
+    if (profile?.role !== 'admin') {
+      const tier = getEffectivePlanTier(profile);
+      const maxAllowed = PLAN_LIMITS[tier].maxAnimals;
+      if (Number.isFinite(maxAllowed) && animals.length >= maxAllowed) {
+        throw new Error(
+          `Herd limit reached (${maxAllowed} animals max on ${PLAN_LIMITS[tier].name}). Please upgrade your subscription to add more animals.`
+        );
+      }
+    }
     if (!supabase) {
       const newId = (animals.length + 1).toString();
       setAnimals(prev => [...prev, { ...animal, id: newId }]);
