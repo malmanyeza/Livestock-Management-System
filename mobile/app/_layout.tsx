@@ -8,8 +8,8 @@ import { FarmDataProvider, useFarmData } from '@/context/FarmDataContext';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChevronLeft } from 'lucide-react-native';
 import { Text } from '@/components/typography/Text';
-import { SubscriptionPaywall } from '@/components/SubscriptionPaywall';
-import { PLAN_LIMITS, getEffectivePlanTier } from '@/utils/subscriptionLimits';
+import { SubscriptionBanner } from '@/components/SubscriptionBanner';
+import { getSubscriptionAccessState } from '@/utils/subscriptionLimits';
 
 // Inject CSS to fix browser autofill yellow background on web
 if (Platform.OS === 'web' && typeof document !== 'undefined') {
@@ -37,20 +37,15 @@ function RootNavigation() {
   const segments = useSegments();
 
   const segPath = segments.join('/');
-  const effectivePlanTier = getEffectivePlanTier(profile);
-  const maxAnimalsAllowed = PLAN_LIMITS[effectivePlanTier].maxAnimals;
-  const isAllowedWhileLocked =
-    segments[0] === '(auth)' ||
-    segPath === 'screens/subscription' ||
-    segPath === '(tabs)/profile';
-  const showSubscriptionPaywall =
+  const accessState = getSubscriptionAccessState(profile, animals.length);
+  const showSubscriptionBanner =
     !loadingAuth &&
     Boolean(user) &&
     Boolean(profile) &&
     profile?.role !== 'admin' &&
-    Number.isFinite(maxAnimalsAllowed) &&
-    animals.length > maxAnimalsAllowed &&
-    !isAllowedWhileLocked;
+    accessState.accessMode !== 'active' &&
+    segments[0] !== '(auth)' &&
+    segPath !== 'screens/subscription';
 
   // Failsafe timeout to prevent splash screen from ever staying frozen indefinitely
   useEffect(() => {
@@ -82,6 +77,15 @@ function RootNavigation() {
 
   return (
     <View style={{ flex: 1 }}>
+      {showSubscriptionBanner && (
+        <SubscriptionBanner
+          herdCount={animals.length}
+          effectivePlanTier={accessState.effectivePlanTier}
+          accessMode={accessState.accessMode}
+          graceDaysRemaining={accessState.graceDaysRemaining}
+          isWorker={profile?.role === 'worker'}
+        />
+      )}
       <Stack
         screenOptions={{
           header: (props) => <CustomHeader {...props} />,
@@ -106,13 +110,6 @@ function RootNavigation() {
         <Stack.Screen name="(auth)" options={{ headerShown: false }} />
         <Stack.Screen name="+not-found" options={{ presentation: 'modal' }} />
       </Stack>
-      {showSubscriptionPaywall && (
-        <SubscriptionPaywall
-          herdCount={animals.length}
-          effectivePlanTier={effectivePlanTier}
-          isWorker={profile?.role === 'worker'}
-        />
-      )}
     </View>
   );
 }

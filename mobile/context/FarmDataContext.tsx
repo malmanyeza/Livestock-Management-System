@@ -919,6 +919,7 @@ export interface Profile {
   subscription_status?: string;
   subscription_billing_cycle?: string;
   subscription_expires_at?: string;
+  over_limit_since?: string | null;
 }
 
 // --- PROVIDER COMPONENT ---

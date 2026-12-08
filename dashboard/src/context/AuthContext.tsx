@@ -1,7 +1,12 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
-import { PLAN_LIMITS, PlanTierId, getEffectivePlanTier } from '../utils/subscriptionLimits'
+import {
+  AccessMode,
+  GRACE_PERIOD_DAYS,
+  PlanTierId,
+  getSubscriptionAccessState,
+} from '../utils/subscriptionLimits'
 
 export interface Profile {
   id: string
@@ -22,6 +27,7 @@ export interface Profile {
   subscription_status?: string
   subscription_billing_cycle?: string
   subscription_expires_at?: string
+  over_limit_since?: string | null
 }
 
 interface AuthContextType {
@@ -42,6 +48,9 @@ interface AuthContextType {
   effectivePlanTier: PlanTierId
   maxAnimalsAllowed: number
   isOverPlanLimit: boolean
+  accessMode: AccessMode
+  graceDaysRemaining: number
+  isViewOnly: boolean
   refreshHerdCount: () => Promise<void>
 }
 
@@ -63,6 +72,9 @@ const AuthContext = createContext<AuthContextType>({
   effectivePlanTier: 'bronze',
   maxAnimalsAllowed: 10,
   isOverPlanLimit: false,
+  accessMode: 'active',
+  graceDaysRemaining: GRACE_PERIOD_DAYS,
+  isViewOnly: false,
   refreshHerdCount: async () => {}
 })
 
@@ -177,7 +189,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (profile?.role === 'worker' && profile.farmer_id) {
         const { data: ownerProf } = await supabase
           .from('profiles')
-          .select('id, email, role, subscription_tier, subscription_status, subscription_billing_cycle, subscription_expires_at')
+          .select('id, email, role, subscription_tier, subscription_status, subscription_billing_cycle, subscription_expires_at, over_limit_since')
           .eq('id', profile.farmer_id)
           .maybeSingle()
         setOwnerSubscriptionProfile(ownerProf as Profile | null)
@@ -194,11 +206,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [targetUserId, profile?.role, profile?.subscription_tier])
 
   const subscriptionSourceProfile = profile?.role === 'worker' ? ownerSubscriptionProfile : profile
-  const effectivePlanTier: PlanTierId =
-    profile?.role === 'admin' ? 'enterprise' : getEffectivePlanTier(subscriptionSourceProfile)
-  const maxAnimalsAllowed = PLAN_LIMITS[effectivePlanTier].maxAnimals
-  const isOverPlanLimit =
-    profile?.role !== 'admin' && Number.isFinite(maxAnimalsAllowed) && herdCount > maxAnimalsAllowed
+  const accessState = getSubscriptionAccessState(subscriptionSourceProfile, herdCount)
+  const { effectivePlanTier, maxAnimalsAllowed, accessMode, graceDaysRemaining, isViewOnly } = accessState
+  const isOverPlanLimit = accessMode !== 'active'
 
   return (
     <AuthContext.Provider value={{
@@ -219,6 +229,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       effectivePlanTier,
       maxAnimalsAllowed,
       isOverPlanLimit,
+      accessMode,
+      graceDaysRemaining,
+      isViewOnly,
       refreshHerdCount
     }}>
       {children}

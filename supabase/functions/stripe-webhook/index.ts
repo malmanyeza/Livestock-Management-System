@@ -45,6 +45,7 @@ Deno.serve(async (req) => {
             subscription_expires_at: expiresAt,
             stripe_customer_id: customerId,
             stripe_subscription_id: subscriptionId,
+            over_limit_since: null,
           })
           .eq('id', userId);
       }
