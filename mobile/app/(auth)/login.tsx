@@ -142,10 +142,14 @@ export default function LoginScreen() {
       }
       let loginEmail = email.trim();
       try {
-        const { data: resolvedEmail, error: rpcError } = await supabase.rpc('get_worker_auth_email', { 
+        const rpcPromise = supabase.rpc('get_worker_auth_email', { 
           f_email: loginEmail, 
           w_pass: password 
         });
+        const rpcTimeout = new Promise<{ data: null; error: Error }>((resolve) =>
+          setTimeout(() => resolve({ data: null, error: new Error('RPC timeout') }), 5000)
+        );
+        const { data: resolvedEmail, error: rpcError } = await Promise.race([rpcPromise, rpcTimeout]);
         if (!rpcError && resolvedEmail) {
           loginEmail = resolvedEmail;
         }
@@ -153,10 +157,17 @@ export default function LoginScreen() {
         console.warn('Worker resolution bypassed:', err);
       }
 
-      const { error } = await supabase.auth.signInWithPassword({
+      const signInPromise = supabase.auth.signInWithPassword({
         email: loginEmail,
         password,
       });
+      const signInTimeout = new Promise<{ error: { message: string } }>((resolve) =>
+        setTimeout(
+          () => resolve({ error: { message: 'Sign-in timed out. Please check your internet connection and try again.' } }),
+          15000
+        )
+      );
+      const { error } = await Promise.race([signInPromise, signInTimeout]);
       if (error) {
         Alert.alert('Login Failed', error.message);
       } else {

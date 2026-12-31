@@ -154,7 +154,7 @@ export default function SignupScreen() {
         setLoading(false);
         return;
       }
-      const { error } = await supabase.auth.signUp({
+      const { data, error } = await supabase.auth.signUp({
         email: email.trim(),
         password,
         options: { 
@@ -166,6 +166,8 @@ export default function SignupScreen() {
       });
       if (error) {
         Alert.alert('Signup Failed', error.message);
+      } else if (data?.session) {
+        router.replace('/(tabs)');
       } else {
         Alert.alert('Account Created 🎉', 'Your account has been created. You can now sign in.', [
           { text: 'Sign In', onPress: () => router.replace('/(auth)/login') },

@@ -1082,44 +1082,47 @@ export const FarmDataProvider: React.FC<{ children: ReactNode }> = ({ children }
 
     loadSession();
 
-    const { data: { subscription } } = client.auth.onAuthStateChange(async (event, currentSession) => {
+    const { data: { subscription } } = client.auth.onAuthStateChange((event, currentSession) => {
       setSession(currentSession);
       setUser(currentSession?.user ?? null);
       if (currentSession?.user) {
         const userId = currentSession.user.id;
-        try {
-          const { data: prof } = await client
-            .from('profiles')
-            .select('*')
-            .eq('id', userId)
-            .maybeSingle();
-          if (prof) {
-            const profWithExtras = await loadProfileWithExtras(prof);
-            setProfile(profWithExtras);
-            AsyncStorage.setItem(`@farm_cache_profile_${userId}`, JSON.stringify(profWithExtras)).catch(() => {});
-            if (prof.current_production_year) {
-              setSelectedProductionYear(prof.current_production_year);
+        // Defer Supabase DB queries out of onAuthStateChange to avoid @supabase/supabase-js v2 auth-lock deadlock
+        setTimeout(async () => {
+          try {
+            const { data: prof } = await client
+              .from('profiles')
+              .select('*')
+              .eq('id', userId)
+              .maybeSingle();
+            if (prof) {
+              const profWithExtras = await loadProfileWithExtras(prof);
+              setProfile(profWithExtras);
+              AsyncStorage.setItem(`@farm_cache_profile_${userId}`, JSON.stringify(profWithExtras)).catch(() => {});
+              if (prof.current_production_year) {
+                setSelectedProductionYear(prof.current_production_year);
+              }
+              if (prof.role === 'admin') {
+                const { data: farmersData } = await client
+                  .from('profiles')
+                  .select('*')
+                  .eq('role', 'farmer');
+                const loadedFarmers = (farmersData as Profile[]) || [];
+                setFarmers(loadedFarmers);
+                AsyncStorage.setItem(`@farm_cache_farmers_${userId}`, JSON.stringify(loadedFarmers)).catch(() => {});
+                setSelectedFarmer(prev => {
+                  if (prev) return prev;
+                  return (loadedFarmers.length > 0) ? loadedFarmers[0] : null;
+                });
+              } else {
+                setFarmers([]);
+                setSelectedFarmer(null);
+              }
             }
-            if (prof.role === 'admin') {
-              const { data: farmersData } = await client
-                .from('profiles')
-                .select('*')
-                .eq('role', 'farmer');
-              const loadedFarmers = (farmersData as Profile[]) || [];
-              setFarmers(loadedFarmers);
-              AsyncStorage.setItem(`@farm_cache_farmers_${userId}`, JSON.stringify(loadedFarmers)).catch(() => {});
-              setSelectedFarmer(prev => {
-                if (prev) return prev;
-                return (loadedFarmers.length > 0) ? loadedFarmers[0] : null;
-              });
-            } else {
-              setFarmers([]);
-              setSelectedFarmer(null);
-            }
+          } catch (err) {
+            console.error("Error on auth state change:", err);
           }
-        } catch (err) {
-          console.error("Error on auth state change:", err);
-        }
+        }, 0);
       } else {
         setProfile(null);
         setFarmers([]);

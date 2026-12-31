@@ -43,7 +43,7 @@ export default function Login() {
         setLoading(false)
         return
       }
-      const { error: signUpError } = await supabase.auth.signUp({
+      const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
         email: loginEmail,
         password,
         options: {
@@ -55,6 +55,8 @@ export default function Login() {
       })
       if (signUpError) {
         setError(signUpError.message)
+      } else if (signUpData?.session) {
+        navigate('/', { replace: true })
       } else {
         setSuccessMsg('Account created successfully! You can now sign in.')
         setIsSignUp(false)
